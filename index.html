@@ -127,6 +127,7 @@ body.typing .timer{display:none}
 .badge-cur{border:1px solid var(--day);color:var(--day)}
 .badge-avoid{font:500 11px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid var(--warn);color:var(--warn);vertical-align:1px}
 .swcats{margin:4px 0 8px}
+.addex{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:4px 0 16px}
 #crbody h4{margin:14px 0 6px;font:700 14px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--day)}
 .goals{display:grid;grid-template-columns:1fr;gap:6px}
 .goal{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;color:var(--ink);font:inherit;cursor:pointer}
@@ -153,7 +154,7 @@ body.typing .timer{display:none}
 .limnote{border-left:3px solid var(--warn);padding-left:8px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GPvBx6npD1UhhWTzsVisFAvn+St1eE00R7xezWxvhkA=' 'sha256-ThBQUxaIvoUneV/SxgGxOlWTqZK+hUjgqW5Zkxy7KMU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GPvBx6npD1UhhWTzsVisFAvn+St1eE00R7xezWxvhkA=' 'sha256-4pFsCASgrNmFY0tClsjU5Tz73io7LIBixTLxEgsh/xk='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -774,6 +775,9 @@ function draft(day){
   return d;
 }
 const putDraft=(day,d)=>LS.set("ab.draft."+day,d);
+/* ćwiczenia dodane w trakcie treningu (spoza planu, tylko dziś): draft.extra=[{id:"x-…",cat}] */
+function extraSlot(x){const c=CAT[x.cat]||{};return {id:x.id,def:x.cat,planName:c.name_pl||x.cat,early:"",late:"",rest:"90 s",sec:90,planNote:"",planLoad:"",extra:true}}
+function daySlots(day,d){return [...PLAN[day].ex,...(((d||draft(day)).extra)||[]).filter(x=>CAT[x.cat]).map(extraSlot)]}
 /* last result of the same exercise: on the same day of the plan (same slot first, then any slot);
    with anyDay — the most recent one on any day (e.g. the same machine in A and B) */
 function lastFor(day,E,anyDay){
@@ -806,17 +810,18 @@ function renderDay(day){
   const P=PLAN[day],d=draft(day),w=blockWeek();
   let h=`<div class="dayhead"><span class="k">Trening ${day} · tydz. ${w}${w>BLOCK.weeks?" (po bloku)":""}</span><h2>${esc(P.title)}</h2><p>${esc(P.sub)}. ${esc((BLOCK.stage_hints.find(x=>w>=x.from&&w<=x.to)||{}).text||"")}</p>${(PLANOBJ.notes||[]).map(n=>`<p class="note limnote">${esc(n)}</p>`).join("")}</div>`;
   h+=`<details class="warm"><summary>${esc(WARM.title)}</summary><ul>${WARM.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`;
-  P.ex.forEach((slot,i)=>{
+  daySlots(day,d).forEach((slot,i)=>{
     const e=eff(slot),v=vid(e),x=d.ex[e.id]||{sets:[{w:"",r:""}],rir:""},prev=lastFor(day,e),prevAny=lastFor(day,e,true),other=prevAny&&prevAny.day!==day&&(!prev||prevAny.date>prev.date)?prevAny:null;
     const done=x.sets.length&&x.sets.every(t=>t.r);
     h+=`<section class="ex${done?" done":""}" data-ex="${e.id}">
       <div class="exh"><span class="num">${i+1}</span><div class="t"><h3>${esc(exName(e))}</h3>
-        <div class="meta"><span class="chip">${esc(target(e))}</span><span class="chip m">przerwa ${esc(e.rest)}</span></div></div>
-        <button class="btn sm ghost swapbtn" data-act="swap" type="button" aria-label="Zamień ćwiczenie">⇄ Zamień</button></div>
+        <div class="meta">${slot.extra?`<span class="chip">dodatkowe · dziś</span>`:`<span class="chip">${esc(target(e))}</span>`}<span class="chip m">przerwa ${esc(e.rest)}</span></div></div>
+        ${slot.extra?`<button class="btn sm ghost swapbtn" data-act="rmextra" type="button" aria-label="Usuń dodatkowe ćwiczenie">✕ Usuń</button>`:`<button class="btn sm ghost swapbtn" data-act="swap" type="button" aria-label="Zamień ćwiczenie">⇄ Zamień</button>`}</div>
       ${e.swapped?`<p class="note swapped">Zamiast: ${esc(slot.planName)} · <button class="linkbtn" data-act="restore" type="button">przywróć z planu</button></p>`:""}
       ${e.note?`<p class="note">${esc(e.note)}</p>`:""}
       ${e.tips.length?`<details class="tech"><summary>Technika</summary><ul>${e.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`:""}
-      ${editing===e.id?linkForm(e,v):`<div class="yt">${safeUrl(v.url||e.video)?`<a class="btn play" href="${esc(safeUrl(v.url||e.video))}" target="_blank" rel="noopener">▶ Jak ćwiczyć</a><button class="btn sm ghost" data-act="edit" type="button">Zmień link</button>`:`<button class="btn ghost" data-act="edit" type="button">+ Wklej link YouTube</button><span class="ytsearch">Szukaj na YT: <a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qpl)}" target="_blank" rel="noopener">PL</a><a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qen)}" target="_blank" rel="noopener">EN</a></span>`}</div>`}
+      ${slot.extra?`<div class="yt">${safeUrl(e.video)?`<a class="btn play" href="${esc(safeUrl(e.video))}" target="_blank" rel="noopener">▶ Jak ćwiczyć</a>`:""}<span class="ytsearch">Szukaj na YT: <a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qpl)}" target="_blank" rel="noopener">PL</a><a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qen)}" target="_blank" rel="noopener">EN</a></span></div>`
+       :editing===e.id?linkForm(e,v):`<div class="yt">${safeUrl(v.url||e.video)?`<a class="btn play" href="${esc(safeUrl(v.url||e.video))}" target="_blank" rel="noopener">▶ Jak ćwiczyć</a><button class="btn sm ghost" data-act="edit" type="button">Zmień link</button>`:`<button class="btn ghost" data-act="edit" type="button">+ Wklej link YouTube</button><span class="ytsearch">Szukaj na YT: <a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qpl)}" target="_blank" rel="noopener">PL</a><a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.qen)}" target="_blank" rel="noopener">EN</a></span>`}</div>`}
       <div class="sets"><span class="h">#</span><span class="h">${esc(e.load||"Kg / ust.")}</span><span class="h">${e.unit==="s"?"Sekundy":"Powt."}</span><span></span>
       ${x.sets.map((t,k)=>`<span class="n">${k+1}</span><input id="w-${day}-${e.id}-${k}" data-f="w" data-k="${k}" value="${esc(t.w)}" inputmode="text" aria-label="Seria ${k+1} ciężar"><input id="r-${day}-${e.id}-${k}" data-f="r" data-k="${k}" value="${esc(t.r)}" inputmode="numeric" aria-label="Seria ${k+1} powtórzenia"><button class="x" data-act="rm" data-k="${k}" type="button" aria-label="Usuń serię">×</button>`).join("")}
       </div>
@@ -829,6 +834,7 @@ function renderDay(day){
       ${other?`<div class="prev">Ostatnio w ${esc((PLAN[other.day]||{}).tab||other.day)} (${fmtDate(other.date)}): ${esc(setsTxt(other))}${other.rir?` · zapas ${esc(other.rir)}`:""}</div>`:""}
     </section>`;
   });
+  h+=`<div class="addex"><button class="btn" data-act="addex" type="button">+ Dodaj ćwiczenie</button><span class="note">Spoza planu — tylko w dzisiejszym treningu, zapisze się w historii.</span></div>`;
   h+=`<section class="finish"><label for="note-${day}" style="font-weight:600">Notatka po treningu</label>
     <textarea id="note-${day}" data-f="note" placeholder="Samopoczucie, co poszło dobrze, co zmienić następnym razem…">${esc(d.note)}</textarea>
     <div class="rowline"><button class="btn pri" data-act="finish" type="button">Zapisz trening ${day}</button>${saved===day?`<span class="toast">Zapisano w historii</span>`:""}</div></section>`;
@@ -883,9 +889,11 @@ document.addEventListener("click",()=>{clearTimeout(typingOff);typingOff=setTime
 $("#main").addEventListener("change",ev=>{if(ev.target.dataset.f==="r"){const s=ev.target.closest(".ex"),d=draft(view);const x=d.ex[s.dataset.ex];s.classList.toggle("done",x.sets.every(t=>t.r))}});
 $("#main").addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-act]");if(!b)return;const act=b.dataset.act;
-  const sec=b.closest(".ex"),exId=sec&&sec.dataset.ex,slot=exId&&PLAN[view]?PLAN[view].ex.find(z=>z.id===exId):null,e=slot?eff(slot):null;
+  const sec=b.closest(".ex"),exId=sec&&sec.dataset.ex,slot=exId&&PLAN[view]?daySlots(view).find(z=>z.id===exId):null,e=slot?eff(slot):null;
   if(act==="creator"){openCreator();return}
   if(act==="swap"){openSwap(exId);return}
+  if(act==="addex"){openSwap(ADD);return}
+  if(act==="rmextra"){const d=draft(view);d.extra=(d.extra||[]).filter(x=>x.id!==exId);delete d.ex[exId];putDraft(view,d);b.blur();render();return}
   if(act==="restore"){await saveSwap(exId,null);b.blur();render();return}
   if(act==="edit"){editing=exId;b.blur();render();const i=document.getElementById("url-"+exId);i&&i.focus();return}
   if(act==="cancel"){editing=null;b.blur();render();return}
@@ -897,7 +905,7 @@ $("#main").addEventListener("click",async ev=>{
   if(act==="rest"){if(tEx)render();startTimer(e.sec,exName(e),exId);return}
   if(act==="finish"){const d=draft(view);const has=Object.values(d.ex).some(x=>x.sets.some(t=>t.w||t.r));
     if(!has){saved=null;b.insertAdjacentHTML("afterend",`<span class="prev">Najpierw wpisz choć jedną serię.</span>`);return}
-    const ex={};Object.entries(d.ex).forEach(([k,v])=>{const sl=slotById(k);ex[k]=sl?{...v,cat:eff(sl).cat}:v});
+    const ex={};Object.entries(d.ex).forEach(([k,v])=>{const sl=slotById(k),xs=(d.extra||[]).find(z=>z.id===k);ex[k]=sl?{...v,cat:eff(sl).cat}:xs?{...v,cat:xs.cat,extra:true}:v});
     await saveSession({id:d.date+"-"+view,day:view,date:d.date,week:blockWeek(),ts:Date.now(),ex,note:d.note,plan:PLANOBJ.id});saved=view;b.blur();render();return}
   if(act==="del"){confirmDel=b.closest("[data-sid]").dataset.sid;render();return}
   if(act==="delno"){confirmDel=null;render();return}
@@ -906,7 +914,9 @@ $("#main").addEventListener("click",async ev=>{
 
 /* ---------- „Zamień”: pick any exercise from the catalog (podobne albo wybrana partia ciała) ---------- */
 let swapFor=null,swapQ="",swapAll=false,swapCat="similar",swapShowAvoid=false;
-function openSwap(slotId){swapFor=slotId;swapQ="";swapAll=false;swapCat="similar";swapShowAvoid=false;$("#swapq").value="";document.body.classList.add("lock");$("#swap").hidden=false;renderSwap();$("#swap").scrollTop=0}
+const ADD="__add__";   /* „Zamień” w trybie dodawania ćwiczenia spoza planu */
+function openSwap(slotId){swapFor=slotId;swapQ="";swapAll=false;swapCat=slotId===ADD?(LS.get("ab.addcat","legs")):"similar";swapShowAvoid=false;
+  $("#swaptitle").textContent=slotId===ADD?"Dodaj ćwiczenie":"Zamień ćwiczenie";$("#swapq").value="";document.body.classList.add("lock");$("#swap").hidden=false;renderSwap();$("#swap").scrollTop=0}
 function closeSwap(){swapFor=null;$("#swap").hidden=true;document.body.classList.remove("lock");render()}
 const planLimits=()=>(PLANOBJ&&PLANOBJ.options&&PLANOBJ.options.limits)||[];
 function item(id,cur){const c=CAT[id];if(!c)return "";const hit=limitHit(id,c,planLimits());
@@ -914,8 +924,8 @@ function item(id,cur){const c=CAT[id];if(!c)return "";const hit=limitHit(id,c,pl
   return `<li><button class="pick${id===cur?" cur":""}" data-pick="${esc(id)}" type="button"><span class="pn">${esc(c.name_pl)}${c.basic?` <span class="badge-basic">podstawowe</span>`:""}${id===cur?` <span class="badge-cur">teraz</span>`:""}${hit?` <span class="badge-avoid">odradzane: ${esc(hit.name)}</span>`:""}</span><span class="pm">${esc(meta)}</span></button></li>`}
 const byBasicName=(a,b)=>(CAT[b].basic?1:0)-(CAT[a].basic?1:0)||CAT[a].name_pl.localeCompare(CAT[b].name_pl,"pl");
 function renderSwap(){
-  const slot=slotById(swapFor);if(!slot){closeSwap();return}
-  const E=eff(slot),cur=CAT[E.cat]||{},q=norm(swapQ).trim(),lims=planLimits();
+  const adding=swapFor===ADD,slot=adding?null:slotById(swapFor);if(!adding&&!slot){closeSwap();return}
+  const E=adding?{cat:null,name:"",swapped:false}:eff(slot),cur=CAT[E.cat]||{},q=norm(swapQ).trim(),lims=planLimits();
   const allowed=id=>swapShowAvoid||!limitHit(id,CAT[id],lims);
   let hidden=0;const keep=ids=>ids.filter(id=>{const a=allowed(id);if(!a)hidden++;return a});
   let body="";
@@ -926,7 +936,7 @@ function renderSwap(){
     body=hits.length?`<h4>Wyniki (${hits.length})</h4><ul class="picks">${hits.map(id=>item(id,E.cat)).join("")}</ul>`:`<p class="note">Nic nie znaleziono. Spróbuj innej nazwy, np. „wiosłowanie”, „hantle”, „łydki”.</p>`;
   }else{
     const regs=GOALS.regions;
-    body+=`<div class="opts swcats" role="group" aria-label="Kategoria">${[["similar","Podobne"],...regs.map(r=>[r.id,r.name])].map(([k,l])=>`<button class="opt sm${swapCat===k?" on":""}" data-cat="${k}" type="button" aria-pressed="${swapCat===k}">${esc(l)}</button>`).join("")}</div>`;
+    body+=`<div class="opts swcats" role="group" aria-label="Kategoria">${[...(adding?[]:[["similar","Podobne"]]),...regs.map(r=>[r.id,r.name])].map(([k,l])=>`<button class="opt sm${swapCat===k?" on":""}" data-cat="${k}" type="button" aria-pressed="${swapCat===k}">${esc(l)}</button>`).join("")}</div>`;
     if(swapCat==="similar"){
       const ez=keep((cur.easier||[]).filter(i=>CAT[i])),hd=keep((cur.harder||[]).filter(i=>CAT[i]));
       const same=keep(Object.keys(CAT).filter(id=>CAT[id].pattern===cur.pattern&&id!==E.cat&&!ez.includes(id)&&!hd.includes(id))).sort(byBasicName);
@@ -943,7 +953,7 @@ function renderSwap(){
     }
     if(hidden||swapShowAvoid)body+=`<p class="note">${swapShowAvoid?"Pokazuję też ćwiczenia odradzane przy Twoich ograniczeniach.":`Ukryte ze względu na Twoje ograniczenia: ${hidden}.`} <button class="linkbtn" data-avoid="1" type="button">${swapShowAvoid?"Ukryj odradzane":"Pokaż mimo to"}</button></p>`;
   }
-  $("#swapbody").innerHTML=`
+  $("#swapbody").innerHTML=adding?`<p class="note">Ćwiczenie spoza planu — dojdzie na końcu dzisiejszego treningu (2 serie, przerwa 90 s; serie dodasz lub usuniesz jak zwykle).</p>${body}`:`
     <p class="note">Teraz: <strong>${esc(E.name)}</strong>${E.swapped?` · w planie: ${esc(slot.planName)}`:""}. Serie, powtórzenia i przerwy zostają z planu.</p>
     ${E.swapped?`<button class="btn sm" data-pick="${esc(slot.def)}" type="button">↺ Przywróć z planu: ${esc(slot.planName)}</button>`:""}
     ${body}`;
@@ -954,6 +964,9 @@ $("#swap").addEventListener("click",async ev=>{
   const cb=ev.target.closest("[data-cat]");if(cb){swapCat=cb.dataset.cat;swapAll=false;renderSwap();$("#swap").scrollTop=0;return}
   if(ev.target.closest("[data-avoid]")){swapShowAvoid=!swapShowAvoid;renderSwap();return}
   const b=ev.target.closest("[data-pick]");if(!b)return;
+  if(swapFor===ADD){const d=draft(view),id="x-"+Date.now().toString(36);d.extra=[...(d.extra||[]),{id,cat:b.dataset.pick}];
+    d.ex[id]={sets:[{w:"",r:""},{w:"",r:""}],rir:""};putDraft(view,d);LS.set("ab.addcat",swapCat==="similar"?"legs":swapCat);closeSwap();
+    const el=document.querySelector(`.ex[data-ex="${id}"]`);if(el)el.scrollIntoView({block:"center"});return}
   const slot=swapFor;await saveSwap(slot,b.dataset.pick);closeSwap();
   const el=document.querySelector(`.ex[data-ex="${slot}"]`);if(el)el.scrollIntoView({block:"center"});
 });

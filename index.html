@@ -153,7 +153,7 @@ body.typing .timer{display:none}
 .limnote{border-left:3px solid var(--warn);padding-left:8px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2ljuGi+S+0VbdjgL1x0ruaY5GKbirRkfXacTtCBFwi4=' 'sha256-FHoOnxezLcBsPf6ybPDkhoEY5fzpEaW8gSbm1BQ4KzE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GPvBx6npD1UhhWTzsVisFAvn+St1eE00R7xezWxvhkA=' 'sha256-ThBQUxaIvoUneV/SxgGxOlWTqZK+hUjgqW5Zkxy7KMU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -504,6 +504,10 @@ function renderAcct(){
     <p class="note">${[imp.plan?`plan „${e_(imp.plan.name)}”`:"",`${imp.sessions.length} ${imp.sessions.length===1?"trening":"treningów"}`,`${Object.keys(imp.videos).length} linków do filmów`,`${Object.keys(imp.swaps).length} zamian`].filter(Boolean).join(" · ")}.<\/p>
     <p class="note">${imp.plan?"Plan z pliku zastąpi obecny plan. ":""}Treningi z tymi samymi datami i dniem zostaną nadpisane, pozostałe zostają.<\/p>
     <div class="rowline"><button class="btn sm pri" data-ac="importyes" type="button">Importuj<\/button><button class="btn sm ghost" data-ac="importno" type="button">Anuluj<\/button><\/div><\/div>`:""}
+  <h3 class="sec">Diagnostyka<\/h3>
+  <p class="note">Zapis błędów i nagłych przeskoków strony przy wpisywaniu (tylko w tym telefonie). Gdy coś nie działa, skopiuj i wklej Claude.<\/p>
+  <textarea class="diag" readonly rows="5" style="width:100%;font:12px var(--mono)">${e_((typeof DIAG!=="undefined"?DIAG:[]).slice(-40).join("\n")||"(pusto)")}<\/textarea>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-ac="diagcopy" type="button">Kopiuj<\/button><button class="btn sm ghost" data-ac="diagclear" type="button">Wyczyść<\/button><span class="sub" data-box><\/span><\/div>
   <h3 class="sec">Wylogowanie<\/h3>
   ${confirmLogout?`<div class="dialog"><strong>${n} ${n===1?"zmiana nie została":"zmian nie zostało"} jeszcze wysłanych.<\/strong><p class="note">Po wylogowaniu przepadną. Połącz się z internetem i poczekaj chwilę albo wyloguj mimo to.<\/p><div class="rowline"><button class="btn sm danger" data-ac="logoutforce" type="button">Wyloguj mimo to<\/button><button class="btn sm ghost" data-ac="logoutno" type="button">Anuluj<\/button><\/div><\/div>`
     :`<button class="btn sm" data-ac="logout" type="button">Wyloguj<\/button>`}
@@ -517,6 +521,8 @@ q("#acbody").addEventListener("click",async ev=>{const b=ev.target.closest("butt
   if(a==="export"){const blob=new Blob([JSON.stringify({format:"silownia-1",exported_at:new Date().toISOString(),account:{email:me.email,name:me.name},
       plan:PLANOBJ,settings:S.settings,sessions:S.sessions,swaps:S.swaps,videos:S.videos},null,2)],{type:"application/json"});
     const a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download="silownia-moje-dane-"+today()+".json";document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(a2.href),5000);return}
+  if(a==="diagcopy"){const t=(typeof DIAG!=="undefined"?DIAG:[]).join("\n")||"(pusto)";return share(t,b.parentNode.querySelector("[data-box]"))}
+  if(a==="diagclear"){if(typeof DIAG!=="undefined"){DIAG.length=0;try{localStorage.removeItem("gt.diag")}catch(e){}}return renderAcct()}
   if(a==="logout")return logout(false);
   if(a==="logoutforce")return logout(true);
   if(a==="logoutno"){confirmLogout=false;return renderAcct()}
@@ -860,6 +866,16 @@ $("#main").addEventListener("input",ev=>{
     if(f==="rir")x.rir=ev.target.value;else x.sets[+ev.target.dataset.k][f]=ev.target.value}
   putDraft(view,d);
 });
+/* diagnostyka (iPhone): błędy i nagłe przeskoki strony przy wpisywaniu — zapis w telefonie, podgląd w Konto → Diagnostyka */
+const DIAG=(()=>{try{return JSON.parse(localStorage.getItem("gt.diag"))||[]}catch(e){return []}})();
+function diag(m){DIAG.push(new Date().toISOString().slice(5,19).replace("T"," ")+" "+m);while(DIAG.length>80)DIAG.shift();try{localStorage.setItem("gt.diag",JSON.stringify(DIAG))}catch(e){}}
+window.addEventListener("error",e=>diag("ERR "+e.message+" l."+(e.lineno||"?")));
+window.addEventListener("unhandledrejection",e=>diag("REJ "+String(e.reason&&e.reason.message||e.reason)));
+const vvTxt=()=>{const v=window.visualViewport;return v?`vv=${Math.round(v.height)}+${Math.round(v.offsetTop)}`:"vv=-"};
+$("#main").addEventListener("input",ev=>{const y0=Math.round(scrollY),id=ev.target.id;
+  setTimeout(()=>{const y1=Math.round(scrollY);if(Math.abs(y1-y0)>120){const ae=document.activeElement;
+    diag(`SKOK przy wpisywaniu ${id}: ${y0}→${y1} (strona ${document.documentElement.scrollHeight}, okno ${innerHeight}, ${vvTxt()}, fokus ${ae&&(ae.id||ae.tagName)}, body ${document.body.className})`)}},150)});
+$("#main").addEventListener("focusin",ev=>{if(ev.target.matches("input"))diag(`fokus ${ev.target.id} y=${Math.round(scrollY)} ${vvTxt()}`)});
 let typingOff=null;
 $("#main").addEventListener("focusin",ev=>{if(!ev.target.matches("input,textarea"))return;clearTimeout(typingOff);healLock();document.body.classList.add("typing")});
 $("#main").addEventListener("focusout",()=>{clearTimeout(typingOff);typingOff=setTimeout(()=>{syncTyping();placeTimer();if(!$("#timer").hidden)tick()},300)});

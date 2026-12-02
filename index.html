@@ -161,8 +161,8 @@ body.typing .timer{display:none}
 .phrow .btn{align-self:flex-start}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-V259JOsZx1QQWMt6fYuQJ1fGIXn4hfdLwT5UTE/iVi4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="80aa76832e1f">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-ll68Q5Eoy/ZhhXROQ0WqSXRLojIom9N0o9xmGN1Z6YY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="ea8cd0acb63e">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1109,6 +1109,20 @@ function crRx(G,c_id,role,pat){
   const side=String(c.measure).endsWith("_side")&&!/str\./.test(early)?"/str.":"";
   return {sets:{early:early+side,late:late+side},rest:R.rest,rest_sec:R.rest_sec,note:role==="main"&&R.intensity?"Intensywność: "+R.intensity+".":""};
 }
+/* jeden zakres dla ćwiczenia w kilku dniach (decyzja Pawła 2.12): progresja liczy się od ostatniego wyniku
+   niezależnie od dnia, więc zakres powtórzeń i przerwa idą z „najważniejszego” wystąpienia (główne > dodatkowe >
+   uzupełniające > brzuch > mobilność; przy równych — pierwsze), a dni różnią się tylko liczbą serii */
+const RX_LEAD={main:0,extra:1,accessory:2,prehab:2,core:3,mobility:4};
+const rxCount=t=>String(t).split("×")[0].trim(), rxRange=t=>String(t).includes("×")?String(t).split("×").slice(1).join("×").trim():null;
+function unifyRx(plan,G){
+  const all=[];plan.days.forEach(d=>d.exercises.forEach(x=>{if(x.gen){Object.assign(x,crRx(G,x.exercise,x.gen.role,x.gen.pat));all.push(x)}}));
+  const by={};all.forEach(x=>(by[x.exercise]=by[x.exercise]||[]).push(x));
+  Object.values(by).filter(v=>v.length>1).forEach(v=>{
+    const lead=v.reduce((a,x)=>(RX_LEAD[x.gen.role]??9)<(RX_LEAD[a.gen.role]??9)?x:a,v[0]);
+    v.forEach(x=>{if(x===lead)return;
+      ["early","late"].forEach(k=>{const r=rxRange(lead.sets[k]);if(r&&rxRange(x.sets[k]))x.sets[k]=rxCount(x.sets[k])+" × "+r});
+      x.rest=lead.rest;x.rest_sec=lead.rest_sec;x.note=lead.note})});
+  return plan}
 function genPlan(o,seed,prev){
   const X=crCtx(o,seed,prev),{G,reg}=X,tpl=GOALS.templates[o.days],cap=GOALS.time[o.time];
   const roleOrder={mobility:0,main:1,extra:2,accessory:3,prehab:3,core:4};
@@ -1163,13 +1177,13 @@ function genPlan(o,seed,prev){
     return {key:d.key,tab:GOALS.tabs[o.days][di],weekdays:GOALS.weekdays[o.days][di],title,sub:`${G.name} · ok. ${o.time} min`,exercises:ex};
   });
   const notes=GOALS.limits.filter(l=>o.limits.includes(l.id)).map(l=>l.note).filter(Boolean);
-  return {id,name:"Plan: "+G.name,source:"kreator",goal:G.id,options:{...o,regions:{...(o.regions||{})}},notes,
+  return unifyRx({id,name:"Plan: "+G.name,source:"kreator",goal:G.id,options:{...o,regions:{...(o.regions||{})}},notes,
     block:{default_start:today(),weeks:8,review_week:6,late_from_week:3,stage_hints:[
       {from:1,to:2,text:"Tygodnie 1–2: naucz się ruchów, lżej, ok. 3 powtórzenia w zapasie."},
       {from:3,to:6,text:"Od tygodnia 3: docelowa liczba serii; najpierw dokładaj powtórzenia, potem ciężar."},
       {from:7,to:99,text:"Tygodnie 7–8: kontynuuj; przy zmęczeniu zrób lżejszy tydzień."}]},
     warmup:{title:"Rozgrzewka · 8–10 min",items:["5 min spokojnego rowerka, orbitreka lub marszu","Swobodne ruchy barków, bioder i kolan","Przed pierwszym ćwiczeniem: 1–2 lekkie serie"]},
-    days,retired:{}};
+    days,retired:{}},G);
 }
 /* ↻ w podglądzie: inne ćwiczenie w tym samym miejscu (ten sam ruch; kolejne kliknięcia dają kolejne) */
 function rerollEx(plan,di,xi){
@@ -1182,7 +1196,7 @@ function rerollEx(plan,di,xi){
   if(!cs.length){x.tried=[x.exercise];for(const pat of pats){cs=X.cands(pat,dayUsed);if(cs.length)break}}
   if(!cs.length)return false;
   const best=cs.map(([i,c])=>[i,X.score(i,c,g.role)]).sort((a,b)=>b[1]-a[1])[0][0],np=CAT[best].pattern,role=np===g.pat?g.role:roleFor(np,g.role);
-  Object.assign(x,{exercise:best,...crRx(X.G,best,role,np),gen:{pat:np,role},rolls:(x.rolls||0)+1});return true;
+  Object.assign(x,{exercise:best,...crRx(X.G,best,role,np),gen:{pat:np,role},rolls:(x.rolls||0)+1});unifyRx(plan,X.G);return true;
 }
 /* 3.2 historia planów (wersja web, tabela plan_history z 0007): poprzednie plany i powrót jednym przyciskiem */
 function saveNote(){

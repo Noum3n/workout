@@ -161,8 +161,8 @@ body.typing .timer{display:none}
 .phrow .btn{align-self:flex-start}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-pmtcdccns7T3qz935N43EDOmO+K1WXnQVLfamZ0N0BY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="4f9203c46c56">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-V259JOsZx1QQWMt6fYuQJ1fGIXn4hfdLwT5UTE/iVi4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="80aa76832e1f">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -843,14 +843,15 @@ function histFor(day,E,anyDay,n){
   return out}
 
 /* ---------- 3.1 podpowiedź progresji (podwójna progresja): najpierw powtórzenia do górnej granicy zakresu z planu, potem ciężar.
-   Podstawa: ostatni trening z tym ćwiczeniem w tym dniu planu (A i B mają celowo różne ciężary) i „Zapas w ost. serii”;
+   Podstawa: ostatnie wykonanie tego ćwiczenia w dowolnym dniu planu (decyzja Pawła 2.12: po progresji w piątek środa
+   ma iść od piątku, nie cofać się) i „Zapas w ost. serii”; zakres powtórzeń z dzisiejszego dnia planu;
    bez wpisanego zapasu ciężar dopiero po dwóch treningach z górną granicą. Tylko podpowiedź — apka niczego nie wpisuje. */
 const numOf=t=>{const m=String(t??"").replace(",",".").match(/\d+(?:\.\d+)?/);return m?+m[0]:null};
 /* „3 × 6–10”, „2 × 15–25 s/str.”, „1–2 × 8/str.”, „2 × 8 / 45 s” → {lo,hi,unit} */
 function parseRx(t){const m=String(t||"").match(/×\s*(\d+)(?:\s*–\s*(\d+))?(?:\s*(min|s)(?![a-ząćęłńóśźż]))?/i);return m?{lo:+m[1],hi:+(m[2]||m[1]),unit:(m[3]||"").toLowerCase()}:null}
 function progHint(day,E){
   if(E.extra)return null;const rx=parseRx(target(E));if(!rx||rx.unit==="min")return null;
-  const H=histFor(day,E,false,2);if(!H.length)return null;
+  const H=histFor(day,E,true,2);if(!H.length)return null;
   const work=s=>{const sets=(s.sets||[]).map(t=>({w:numOf(t.w),r:numOf(t.r)})).filter(t=>t.r!=null);
     const ws=sets.map(t=>t.w).filter(w=>w!=null),top=ws.length?Math.max(...ws):null;
     return {top,reps:(top==null?sets:sets.filter(t=>t.w===top)).map(t=>t.r)}};
@@ -902,7 +903,7 @@ function renderDay(day){
   let h=`<div class="dayhead"><span class="k">Trening ${day} · tydz. ${w}${w>BLOCK.weeks?" (po bloku)":""}</span><h2>${esc(P.title)}</h2><p>${esc(P.sub)}. ${esc((BLOCK.stage_hints.find(x=>w>=x.from&&w<=x.to)||{}).text||"")}</p>${(PLANOBJ.notes||[]).map(n=>`<p class="note limnote">${esc(n)}</p>`).join("")}</div>`;
   h+=`<details class="warm"><summary>${esc(WARM.title)}</summary><ul>${WARM.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`;
   daySlots(day,d).forEach((slot,i)=>{
-    const e=eff(slot),v=vid(e),x=d.ex[e.id]||{sets:[{w:"",r:""}],rir:""},prev=lastFor(day,e),prevAny=lastFor(day,e,true),other=prevAny&&prevAny.day!==day&&(!prev||prevAny.date>prev.date)?prevAny:null,hint=slot.extra?null:progHint(day,e);
+    const e=eff(slot),v=vid(e),x=d.ex[e.id]||{sets:[{w:"",r:""}],rir:""},prev=lastFor(day,e,true),hint=slot.extra?null:progHint(day,e);
     const done=x.sets.length&&x.sets.every(t=>t.r);
     h+=`<section class="ex${done?" done":""}" data-ex="${e.id}">
       <div class="exh"><span class="num">${i+1}</span><div class="t"><h3>${esc(exName(e))}</h3>
@@ -921,8 +922,7 @@ function renderDay(day){
         <label class="rir">Zapas w ost. serii <select id="rir-${day}-${e.id}" data-f="rir"><option value="">–</option>${["0","1","2","3","4","5+"].map(o=>`<option${x.rir===o?" selected":""}>${o}</option>`).join("")}</select></label>
         <button class="btn sm pri" data-act="rest" type="button">Przerwa ${Math.floor(e.sec/60)}:${String(e.sec%60).padStart(2,"0")}</button>
       </div>
-      <div class="prev">${prev?`Ostatnio (${fmtDate(prev.date)}): ${esc(setsTxt(prev))}${prev.rir?` · zapas ${esc(prev.rir)}`:""}`:"Brak poprzedniego zapisu"}</div>
-      ${other?`<div class="prev">Ostatnio w ${esc((PLAN[other.day]||{}).tab||other.day)} (${fmtDate(other.date)}): ${esc(setsTxt(other))}${other.rir?` · zapas ${esc(other.rir)}`:""}</div>`:""}
+      <div class="prev">${prev?`Ostatnio${prev.day!==day?` w ${esc((PLAN[prev.day]||{}).tab||prev.day)}`:""} (${fmtDate(prev.date)}): ${esc(setsTxt(prev))}${prev.rir?` · zapas ${esc(prev.rir)}`:""}`:"Brak poprzedniego zapisu"}</div>
       ${hint?`<div class="hint ${hint.k}"><strong>${hint.k==="up"?"↑":hint.k==="down"?"↓":hint.k==="same"?"=":"+"} ${esc(hint.when)}:</strong> ${esc(hint.t)}</div>`:""}
     </section>`;
   });

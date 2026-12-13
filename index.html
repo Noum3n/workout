@@ -177,8 +177,8 @@ body.typing .timer{display:none}
 .phrow .btn{align-self:flex-start}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-TUPetybeLlxGBgqx0zWakA3++k55ofF5CXe5StIwaZg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="567228c59368">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-RHrsjL7nI2FrLjGiUJsAQqVeQQJ54MqlkrWF1IdlM0Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="00c163468184">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -813,6 +813,7 @@ function applyPlan(po,source){setPlan(po,source);if(!viewChosen||(!PLAN[view]&&v
 /* start: początek bloku (powrót do planu z historii przywraca jego datę). Kolejność: najpierw plan, potem ustawienia —
    baza zapisuje poprzedni plan w historii razem z jego początkiem bloku (0007) */
 async function savePlan(po,start){
+  clearDrafts();
   const v={plan:po,ts:Date.now()};LS.set("ab.plan",v);applyPlan(po,"creator");
   const sp=sync("plan",null,v,"Nie udało się zsynchronizować planu — jest zapisany w tej przeglądarce");
   await saveSettings({start:start||po.block.default_start,planId:po.id});await sp}
@@ -837,13 +838,19 @@ function exName(E){return vid(E).name||E.name}
 
 /* ---------- draft (per day, this browser) ---------- */
 let view=null, viewChosen=false, editing=null, saved=null;
+/* szkic należy do planu (d.plan): po zmianie planu (nowy blok, kreator, import) dzień A/B nie przejmuje wpisów starego planu.
+   Stary szkic bez d.plan: odrzucony, gdy trening z tego dnia jest już zapisany w historii z innym planem (13.12.2026) */
 function draft(day){
-  let d=LS.get("ab.draft."+day,null);
-  if(!d||d.date!==today())d={date:today(),ex:{},note:""};
+  let d=LS.get("ab.draft."+day,null);const pid=PLANOBJ?PLANOBJ.id:null;
+  if(d&&d.date===today()&&!d.plan){const s=S.sessions.find(x=>x.id===d.date+"-"+day),pv=LS.get("ab.plan",null),pd=pv&&pv.ts?new Date(pv.ts):null;
+    const planToday=pd&&(pd.getFullYear()+"-"+String(pd.getMonth()+1).padStart(2,"0")+"-"+String(pd.getDate()).padStart(2,"0"))===today()&&pv.plan&&pv.plan.id===pid;
+    if((s&&s.plan&&s.plan!==pid)||planToday)d=null}
+  if(!d||d.date!==today()||(d.plan&&d.plan!==pid))d={date:today(),ex:{},note:"",plan:pid};
   PLAN[day].ex.forEach(e=>{if(!d.ex[e.id]){const n=setsCount(target(e));d.ex[e.id]={sets:Array.from({length:n},()=>({w:"",r:""})),rir:""}}});
   return d;
 }
-const putDraft=(day,d)=>LS.set("ab.draft."+day,d);
+const putDraft=(day,d)=>LS.set("ab.draft."+day,{...d,plan:d.plan||(PLANOBJ?PLANOBJ.id:null)});
+function clearDrafts(){try{const p=LSP.v+"ab.draft.";Object.keys(localStorage).filter(k=>k.startsWith(p)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 /* ćwiczenia dodane w trakcie treningu (spoza planu, tylko dziś): draft.extra=[{id:"x-…",cat}] */
 function extraSlot(x){const c=CAT[x.cat]||{};return {id:x.id,def:x.cat,planName:c.name_pl||x.cat,early:"",late:"",rest:"90 s",sec:90,planNote:"",planLoad:"",extra:true}}
 function daySlots(day,d){return [...PLAN[day].ex,...(((d||draft(day)).extra)||[]).filter(x=>CAT[x.cat]).map(extraSlot)]}

@@ -154,6 +154,16 @@ body.typing .timer{display:none}
 .limnote{border-left:3px solid var(--warn);padding-left:8px}
 .hint{font-size:13.5px;margin-top:6px;padding:6px 10px;border-left:3px solid var(--line);background:var(--surface);border-radius:0 6px 6px 0}
 .hint.up{border-left-color:var(--ok)} .hint.reps{border-left-color:var(--day)} .hint.down{border-left-color:var(--warn)}
+.crmode{display:flex;gap:6px;margin-bottom:10px}.crmode .opt{flex:1}
+.nbex,.nbtab{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.nbrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.nbtab .nbrow{grid-template-columns:1fr 44px 84px 116px}.nbtab .nbrow>span:not(:first-child){text-align:center;justify-content:center}.nbhead{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.nbex .nbrow{grid-template-columns:1fr auto;row-gap:2px}.nbex .nbrow>span:first-child{grid-column:1/-1;font-weight:600}
+.nbs{font-size:12px;color:var(--muted);white-space:nowrap}.nbs.up{color:var(--ok)}.nbs.stall,.nbs.warn{color:var(--warn)}
+.nbstep{display:flex;align-items:center;gap:6px}.nbstep .mono{min-width:22px;text-align:center}
+.nbday{padding:8px 0;border-bottom:1px solid var(--line)}.nbday.off{opacity:.6}.nbday .opts{margin-top:6px}
+.nbch{margin:6px 0 10px 18px;font-size:14px}.nbch li{margin:3px 0}
+#nbstart{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit}
 .phist{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px}
 .phist summary{font-weight:600;cursor:pointer}
 .phrow{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line);margin-top:8px}
@@ -161,8 +171,8 @@ body.typing .timer{display:none}
 .phrow .btn{align-self:flex-start}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-ll68Q5Eoy/ZhhXROQ0WqSXRLojIom9N0o9xmGN1Z6YY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="app-version" content="ea8cd0acb63e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WPEp4xE/XRTy7neJqFldfr18jc6tKlqTqySiTxnYhGc=' 'sha256-3lJjNGApe7wRKgXXNiQpYSEpJuNyT7fj8MTkpsplCVU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://edxtfametahkkqzudafe.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="app-version" content="d0c11d5375a9">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B201D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1073,7 +1083,7 @@ const crOpt=Object.assign({goal:"general",days:"2",time:"60",level:"beginner",eq
 (function(){const m={glutes:"glutes",back:"back",arms:"arms",shoulders:"shoulders",core:"core"};
   (crOpt.accents||[]).forEach(a=>{if(m[a]&&!crOpt.regions[m[a]])crOpt.regions[m[a]]="more"});delete crOpt.accents;
   crOpt.limits=(crOpt.limits||[]).filter(id=>GOALS.limits.some(l=>l.id===id))})();
-function openCreator(){creatorOpen=true;crPreview=null;crConfirm=false;phAsk=null;document.body.classList.add("lock");$("#creator").hidden=false;renderCreator();$("#creator").scrollTop=0;
+function openCreator(){creatorOpen=true;crPreview=null;crConfirm=false;phAsk=null;crMode=nbCan()?"next":"new";nbOpt=null;nbRes=null;nbConfirm=false;document.body.classList.add("lock");$("#creator").hidden=false;renderCreator();$("#creator").scrollTop=0;
   if(window.WEB&&WEB.loadPlanHist)WEB.loadPlanHist().then(()=>{if(creatorOpen)renderCreator()})}
 function closeCreator(){creatorOpen=false;$("#creator").hidden=true;document.body.classList.remove("lock");render()}
 function rnd(seed){let x=seed%2147483647;if(x<=0)x+=2147483646;return ()=>(x=x*16807%2147483647)/2147483647}
@@ -1220,14 +1230,198 @@ function planHistHtml(){
 }
 function chip(name,val,cur,label,multi){const on=multi?cur.includes(val):cur===val;
   return `<button class="opt${on?" on":""}" data-opt="${name}" data-val="${esc(val)}" type="button" aria-pressed="${on}">${label}</button>`}
+/* ---------- 3.10 „Następny blok”: analiza historii i plan będący kontynuacją obecnego (nie od zera) ----------
+   Reguły z ręcznej analizy bloku 1 Pawła (7.12.2026): regularność, postęp w ćwiczeniach, serie na partię zrobione naprawdę,
+   ćwiczenia pomijane, regeneracja przy krótkiej przerwie; plan: zamiany z „Zamień” wchodzą do planu, dni tygodnia, usunięcie
+   dnia (ćwiczenia z niego wracają, jeśli partia ma za mało serii), serie na partię do celu, jeden zakres w kilku dniach, lżejszy tydzień.
+   nbAnalyze i nbGenerate są czyste (dane → wynik), test: tests/web/test_nextblock.js */
+const WDN=["Niedziela","Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota"],WDS=["Nd","Pn","Wt","Śr","Cz","Pt","So"];
+const catRegion=cat=>{const p=(CAT[cat]||{}).pattern;const r=GOALS.regions.find(x=>!x.swap_only&&x.patterns.includes(p));return r?r.id:"other"};
+const lateSets=x=>{const m=String(x.sets.late).match(/(\d)(?:\s*–\s*(\d))?\s*×/);return m?+(m[2]||m[1]):0};
+const setLate=(x,n)=>{x.sets.late=String(x.sets.late).replace(/^\s*\d(?:\s*–\s*\d)?\s*×/,n+" ×")};
+const dayGap=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+const wdOf=d=>new Date(d+"T12:00:00").getDay();
+const numV=t=>{const m=String(t??"").replace(",",".").match(/\d+(?:\.\d+)?/);return m?+m[0]:null};
+/* wynik jednego wpisu: ciężar roboczy (najwyższy), powtórzenia przy nim, średni szacowany maks (Epley) — średnia łapie zmęczenie w dalszych seriach */
+function nbPerf(v){
+  const sets=(v.sets||[]).map(t=>({w:numV(t.w),r:numV(t.r)})).filter(t=>t.r!=null);if(!sets.length)return null;
+  const ws=sets.map(t=>t.w).filter(w=>w!=null&&w>0),top=ws.length?Math.max(...ws):null,work=top==null?sets:sets.filter(t=>t.w===top);
+  const reps=work.map(t=>t.r),score=top==null?reps.reduce((a,b)=>a+b,0)/reps.length:work.reduce((a,t)=>a+t.w*(1+t.r/30),0)/work.length;
+  return {top,reps,score,n:sets.length}}
+function nbAnalyze(po,sessions,swaps,start){
+  const effCat={},slotDay={};po.days.forEach(d=>d.exercises.forEach(x=>{effCat[x.slot]=(swaps[x.slot]&&swaps[x.slot].cat)||x.exercise;slotDay[x.slot]=d.key}));
+  const ss=sessions.filter(s=>s.date>=start&&s.date<=today()&&(!s.plan||s.plan===po.id)).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+  const wk=s=>Math.floor(dayGap(start,s.date)/7)+1,weeks={};ss.forEach(s=>{(weeks[wk(s)]=weeks[wk(s)]||[]).push(s.day)});
+  const nWeeks=Math.max(0,...Object.keys(weeks).map(Number)),need=Math.min(2,po.days.length);
+  const weekList=Array.from({length:nWeeks},(_,i)=>({week:i+1,count:(weeks[i+1]||[]).length})),full=weekList.filter(w=>w.count>=need).length;
+  /* ćwiczenia: historia po id ćwiczenia (cat), pominięcia (pusty wpis w zapisanym treningu) */
+  const ex={},catOf=(slot,v)=>v.cat||effCat[slot]||((po.retired||{})[slot]?null:null);
+  ss.forEach(s=>Object.entries(s.ex||{}).forEach(([slot,v])=>{const cat=v.cat||effCat[slot];if(!cat||!CAT[cat])return;
+    const e=ex[cat]=ex[cat]||{cat,hist:[],seen:0,skipped:0,days:new Set()};e.seen++;e.days.add(s.day);
+    const p=nbPerf(v);if(p)e.hist.push({date:s.date,day:s.day,rir:v.rir,...p});else e.skipped++}));
+  Object.values(ex).forEach(e=>{const h=e.hist,f=h[0],l=h[h.length-1];
+    e.change=f&&l&&f.score?(l.score-f.score)/f.score:0;
+    const best=i=>Math.max(...h.slice(0,i).map(x=>x.score));
+    e.status=h.length<2?"few":h.length>=3&&Math.max(...h.slice(-3).map(x=>x.score))<=best(h.length-3)*1.005?"stall":e.change>0.02?"up":"flat";
+    /* ten sam ciężar od 3+ treningów i górna granica powtórzeń → czas na ciężar (nie zastój) */
+    e.sameWeight=h.length>=3&&h.slice(-3).every(x=>x.top!=null&&x.top===l.top);
+    e.skipRate=e.seen?e.skipped/e.seen:0});
+  /* regeneracja: to samo ćwiczenie w kolejnych treningach — zmiana wyniku przy przerwie ≤ 2 dni i ≥ 3 dni */
+  const recovery=[];
+  Object.values(ex).forEach(e=>{const sh=[],lo=[];for(let i=1;i<e.hist.length;i++){const a=e.hist[i-1],b=e.hist[i];if(!a.score||(a.top==null)!==(b.top==null))continue;
+      const g=dayGap(a.date,b.date),ch=(b.score-a.score)/a.score;(g<=2?sh:lo).push({from:a.date,to:b.date,gap:g,ch})}
+    if(sh.length&&lo.length){const av=v=>v.reduce((s,x)=>s+x.ch,0)/v.length;if(av(sh)<=-0.02&&av(sh)<av(lo)-0.02)recovery.push({cat:e.cat,short:av(sh),long:av(lo),pairs:sh})}});
+  /* serie na partię: w planie (od tyg. late, z zamianami) i zrobione (średnia z ostatnich 3 tygodni z treningami) */
+  const planned={},done={};po.days.forEach(d=>d.exercises.forEach(x=>{const r=catRegion(effCat[x.slot]);planned[r]=(planned[r]||0)+lateSets(x)}));
+  const lastW=weekList.filter(w=>w.count).slice(-3).map(w=>w.week);
+  ss.filter(s=>lastW.includes(wk(s))).forEach(s=>Object.entries(s.ex||{}).forEach(([slot,v])=>{const cat=v.cat||effCat[slot];if(!cat||!CAT[cat])return;
+    const n=(v.sets||[]).filter(t=>String(t.r||"").trim()).length,r=catRegion(cat);done[r]=(done[r]||0)+n/Math.max(1,lastW.length)}));
+  /* dzień tygodnia, w który naprawdę trenujesz dany dzień planu (najczęstszy) */
+  const realWd={};po.days.forEach(d=>{const c={};ss.filter(s=>s.day===d.key).forEach(s=>{const w=wdOf(s.date);c[w]=(c[w]||0)+1});
+    const best=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];realWd[d.key]=best?+best[0]:null});
+  return {sessions:ss.length,weeks:weekList,full,ex,recovery,planned,done,realWd,effCat,slotDay}}
+/* domyślne cele serii na partię: zrobione mniej niż w planie (pomijanie) → zostaje plan; zrobione więcej → zostaje to, co robisz;
+   góra ciała poniżej 10 serii przy celu na mięśnie → +4 serie (bez skoku od razu do 10+) */
+function nbSuggest(an){const t={};
+  GOALS.regions.filter(r=>!r.swap_only).forEach(r=>{const p=an.planned[r.id]||0,d=Math.round(an.done[r.id]||0);if(!p&&!d)return;
+    let v=d>p?d:p;if(r.upper&&r.id!=="arms"&&d>=p*0.8&&v<10)v=Math.min(10,v+4);t[r.id]=v});return t}
+function nbDefaults(po,an){
+  const next=new Date();next.setDate(next.getDate()+((8-next.getDay())%7||7));
+  const iso=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-"+String(next.getDate()).padStart(2,"0");
+  return {start:iso,light:0,drop:[],wd:Object.fromEntries(po.days.map(d=>[d.key,an.realWd[d.key]!=null?an.realWd[d.key]:(d.weekdays||[1])[d.weekdays.length-1]])),targets:nbSuggest(an)}}
+function nbGenerate(po,an,o){
+  const P=JSON.parse(JSON.stringify(po)),changes=[],nm=c=>(CAT[c]||{}).name_pl||c,isoChestEtc=p=>/_iso$/.test(p);
+  P.retired={...(po.retired||{})};
+  /* 1. Twoje zamiany wchodzą do planu */
+  P.days.forEach(d=>d.exercises.forEach(x=>{const c=an.effCat[x.slot];if(c&&c!==x.exercise){changes.push(`${d.tab||d.key}: ${nm(c)} zamiast „${x.name||nm(x.exercise)}” (Twoja zamiana).`);x.exercise=c;delete x.name;delete x.note;delete x.load_label}}));
+  /* 2. usunięte dni → pula ćwiczeń do przeniesienia */
+  const pool=[];P.days.filter(d=>o.drop.includes(d.key)).forEach(d=>{changes.push(`Dzień ${d.tab||d.key} usunięty z planu.`);
+    d.exercises.forEach(x=>{pool.push(x);P.retired[x.slot]={name:x.name||nm(x.exercise),removed:o.start}})});
+  P.days=P.days.filter(d=>!o.drop.includes(d.key));if(!P.days.length)return null;
+  /* 3. dni tygodnia: każdy dzień tygodnia pokazuje najbliższy następny trening */
+  const wds=P.days.map(d=>o.wd[d.key]);
+  P.days.forEach((d,i)=>{const w=wds[i];d.weekdays=[];for(let k=0;k<7;k++){const day=(w-k+7)%7;const owner=P.days.map((_,j)=>[j,(wds[j]-day+7)%7]).sort((a,b)=>a[1]-b[1])[0][0];if(owner===i)d.weekdays.push(day)}
+    d.weekdays.sort((a,b)=>a-b);const was=an.realWd[d.key];if(was!=null&&was!==w)changes.push(`${d.key}: ${WDN[w].toLowerCase()} zamiast ${WDN[was].toLowerCase()}.`);
+    d.tab=`${d.key} · ${WDS[w]}`});
+  /* 5. serie na partię do celu */
+  const all=()=>P.days.flatMap(d=>d.exercises.map(x=>({d,x}))),cur=r=>all().filter(({x})=>catRegion(x.exercise)===r).reduce((a,{x})=>a+lateSets(x),0);
+  const dayLoad=d=>d.exercises.reduce((a,x)=>a+lateSets(x),0),lims=(po.options||{}).limits||[];
+  const uniqSlot=b=>{const ex=new Set([...all().map(({x})=>x.slot),...Object.keys(P.retired)]);let s=b,i=2;while(ex.has(s))s=b+i++;return s};
+  Object.entries(o.targets).forEach(([r,T])=>{const R=GOALS.regions.find(x=>x.id===r);if(!R)return;let C=cur(r);const before=C,added=[];let guard=40;
+    while(C<T&&guard--){const def=T-C,mine=()=>all().filter(({x})=>catRegion(x.exercise)===r);
+      /* a) ćwiczenie z usuniętego dnia, które mieści się w brakujących seriach */
+      const pp=pool.filter(x=>catRegion(x.exercise)===r),fit=pp.filter(x=>lateSets(x)<=def).sort((a,b)=>lateSets(b)-lateSets(a))[0];
+      const place=(x,d)=>{pool.splice(pool.indexOf(x),1);x.slot=uniqSlot(d.key.toLowerCase()+"-"+x.slot.replace(/^[a-z]+-/,""));delete P.retired[x.slot];d.exercises.push(x);C+=lateSets(x);added.push(`${x.name||nm(x.exercise)} → ${d.key}`)};
+      const lightDay=ex=>[...P.days].sort((a,b)=>dayLoad(a)-dayLoad(b)).find(d=>!d.exercises.some(y=>y.exercise===ex))||[...P.days].sort((a,b)=>dayLoad(a)-dayLoad(b))[0];
+      if(fit){place(fit,lightDay(fit.exercise));continue}
+      /* b) to samo ćwiczenie w dniu, w którym go nie ma (jeden tor progresji, partia 2× w tygodniu) */
+      if(def>=2){const dup=mine().find(({x})=>P.days.some(d=>!d.exercises.some(y=>y.exercise===x.exercise)));
+        if(dup){const d=P.days.find(d=>!d.exercises.some(y=>y.exercise===dup.x.exercise)),c=JSON.parse(JSON.stringify(dup.x));
+          c.slot=uniqSlot(d.key.toLowerCase()+"-"+dup.x.slot.replace(/^[a-z]+-/,""));setLate(c,2);d.exercises.push(c);C+=2;added.push(`${c.name||nm(c.exercise)} także w ${d.key}`);continue}}
+      /* c) +1 seria w ćwiczeniu tej partii, które ma mniej niż 3 */
+      const up=mine().filter(({x})=>lateSets(x)>0&&lateSets(x)<3).sort((a,b)=>lateSets(a.x)-lateSets(b.x))[0];
+      if(up){setLate(up.x,lateSets(up.x)+1);C++;added.push(`+1 seria: ${up.x.name||nm(up.x.exercise)} (${up.d.key})`);continue}
+      /* d) większe ćwiczenie z usuniętego dnia (przytnij serie do brakujących) */
+      if(pp.length){const x=pp.sort((a,b)=>lateSets(a)-lateSets(b))[0];if(lateSets(x)>def&&def>=2)setLate(x,def);place(x,lightDay(x.exercise));continue}
+      if(def<2)break;
+      /* e) nowe ćwiczenie tej partii, to samo w każdym dniu: izolowane, z wyciągu/maszyny/hantli, bez kolizji z ograniczeniami */
+      const used=new Set(all().map(({x})=>x.exercise)),pats=R.more.length?R.more:R.patterns;
+      const tok=new Set(mine().flatMap(({x})=>x.exercise.split("-")).filter(t=>!["barbell","dumbbell","machine","cable","press","seated","standing"].includes(t))),share=id=>id.split("-").some(t=>tok.has(t))?1:0;
+      const cand=Object.keys(CAT).filter(id=>pats.includes(CAT[id].pattern)&&!used.has(id)&&!limitHit(id,CAT[id],lims)&&!String(CAT[id].measure).startsWith("time")&&["cable","machine","dumbbell"].includes(CAT[id].equipment))
+        .sort((a,b)=>(isoChestEtc(CAT[b].pattern)?1:0)-(isoChestEtc(CAT[a].pattern)?1:0)||share(b)-share(a)||(CAT[b].level==="beginner"?1:0)-(CAT[a].level==="beginner"?1:0)||(CAT[b].basic?1:0)-(CAT[a].basic?1:0)||a.localeCompare(b))[0];
+      if(!cand)break;
+      const tgt=[...P.days].sort((a,b)=>(b.exercises.some(y=>catRegion(y.exercise)===r)?1:0)-(a.exercises.some(y=>catRegion(y.exercise)===r)?1:0)||dayLoad(a)-dayLoad(b));
+      for(const d of tgt){if(C>=T)break;const n=Math.min(2,Math.max(1,T-C));
+        d.exercises.push({slot:uniqSlot(d.key.toLowerCase()+"-"+cand.replace(/[^a-z]/g,"").slice(0,10)),exercise:cand,sets:{early:"2 × 10–15",late:`${n} × 10–15`},rest:"60–90 s",rest_sec:75,note:"Nowe w tym bloku — na pierwszym treningu dobierz ciężar (2–3 powtórzenia w zapasie)."});C+=n;added.push(`${nm(cand)} → ${d.key}`)}}
+    guard=40;
+    while(C>T&&guard--){
+      const red=all().filter(({x})=>catRegion(x.exercise)===r&&lateSets(x)>2).sort((a,b)=>lateSets(b.x)-lateSets(a.x))[0];
+      if(red){setLate(red.x,lateSets(red.x)-1);C--;added.push(`−1 seria: ${red.x.name||nm(red.x.exercise)} (${red.d.key})`);continue}
+      const rm=all().filter(({x})=>catRegion(x.exercise)===r).sort((a,b)=>(isoChestEtc(CAT[b.x.exercise].pattern)?1:0)-(isoChestEtc(CAT[a.x.exercise].pattern)?1:0)||dayLoad(b.d)-dayLoad(a.d)||lateSets(a.x)-lateSets(b.x))[0];
+      if(!rm||C-lateSets(rm.x)<T-1||all().filter(({x})=>catRegion(x.exercise)===r).length<=1)break;
+      rm.d.exercises.splice(rm.d.exercises.indexOf(rm.x),1);P.retired[rm.x.slot]={name:rm.x.name||nm(rm.x.exercise),removed:o.start};C-=lateSets(rm.x);added.push(`usunięte: ${rm.x.name||nm(rm.x.exercise)} (${rm.d.key})`)}
+    if(C!==before)changes.push(`${R.name}: ${before} → ${C} serii tygodniowo${added.length?" ("+added.join("; ")+")":""}.`)});
+  /* ćwiczenia z usuniętego dnia, których nie trzeba było przenosić */
+  pool.forEach(x=>changes.push(`Nie przeniesione z usuniętego dnia: ${x.name||nm(x.exercise)}.`));
+  /* 5b. często pomijane (≥ połowa treningów) → wyżej, zaraz po głównych ćwiczeniach */
+  P.days.forEach(d=>{const moved=d.exercises.filter((x,i)=>{const e=an.ex[x.exercise];return e&&e.seen>=2&&e.skipRate>=0.5&&i>=3});
+    moved.forEach(x=>{d.exercises.splice(d.exercises.indexOf(x),1);d.exercises.splice(3,0,x);changes.push(`${d.key}: ${x.name||nm(x.exercise)} wyżej w kolejności — wcześniej pomijane w ${Math.round(an.ex[x.exercise].skipRate*100)}% treningów.`)})});
+  /* 6. ćwiczenie w kilku dniach → jeden zakres i przerwa (z pierwszego wystąpienia), dni różnią się liczbą serii */
+  const first={};all().forEach(({x})=>{const f=first[x.exercise];if(!f){first[x.exercise]=x;return}
+    ["early","late"].forEach(k=>{const r=rxRange(f.sets[k]);if(r&&rxRange(x.sets[k]))x.sets[k]=rxCount(x.sets[k])+" × "+r});x.rest=f.rest;x.rest_sec=f.rest_sec});
+  /* 7. uwagi z historii do ćwiczeń */
+  all().forEach(({x})=>{const e=an.ex[x.exercise];if(!e)return;
+    if(e.status==="stall"&&!e.sameWeight){x.note=((x.note?x.note+" ":"")+"Stało w poprzednim bloku — rozważ wariant (⇄ Zamień).").trim()}});
+  /* 8. czas dnia (szacunek: seria + przerwa, plus rozgrzewka 10 min) i opis */
+  P.days.forEach(d=>{const s=d.exercises.reduce((a,x)=>a+lateSets(x)*(35+(x.rest_sec||90))*(/\/str/.test(x.sets.late)?1.6:1),0),min=Math.round((s/60+10)/5)*5;
+    d.sub=`${WDN[o.wd[d.key]]} · ok. ${min} min z rozgrzewką`;d.minutes=min});
+  /* 9. blok: start, lżejszy tydzień */
+  const lf=po.block.late_from_week||3,hints=[];
+  if(o.light)hints.push({from:o.light,to:o.light,text:`Tydzień ${o.light}: lżej — dolna liczba serii, bez dokładania ciężaru, ok. 3 powt. w zapasie.`});
+  hints.push({from:1,to:lf-1,text:`Tygodnie 1–${lf-1}: dolna liczba serii; nowe ćwiczenia — dobór ciężaru.`},{from:lf,to:99,text:"Pełna liczba serii; najpierw powtórzenia, potem ciężar."});
+  P.block={...po.block,default_start:o.start,stage_hints:hints};if(o.light)changes.push(`Tydzień ${o.light} lżejszy.`);
+  const base=String(po.name||"Plan").replace(/ — blok od .*$/,""),dd=o.start.split("-");
+  P.id=String(po.id).replace(/--\d{4}-\d\d-\d\d$/,"")+"--"+o.start;P.name=`${base} — blok od ${+dd[2]}.${dd[1]}`;P.source="następny blok w apce";delete P.notes_review;
+  const sets={};all().forEach(({x})=>{const r=catRegion(x.exercise);sets[r]=(sets[r]||0)+lateSets(x)});
+  return {plan:P,changes,sets}}
+/* --- widok „Następny blok” w kreatorze --- */
+let crMode="new",nbOpt=null,nbRes=null,nbConfirm=false,nbAn=null;
+const nbSessions=()=>PLANOBJ?S.sessions.filter(s=>s.date>=blockStart()&&(!s.plan||s.plan===PLANOBJ.id)).length:0;
+const nbCan=()=>!!PLANOBJ&&nbSessions()>=3;
+const fmtSet=h=>h?`${h.top!=null?String(h.top).replace(".",",")+" × ":""}${h.reps.join(", ")}`:"";
+function renderNB(){
+  const po=PLANOBJ,an=nbAn=nbAnalyze(po,S.sessions,S.swaps,blockStart());nbOpt=nbOpt||nbDefaults(po,an);const o=nbOpt,nm=c=>(CAT[c]||{}).name_pl||c;
+  const weeks=an.weeks.length,firstFull=(an.weeks.find((w,i)=>an.weeks.slice(i).every(x=>x.count>=Math.min(2,po.days.length)))||{}).week;
+  const exRows=po.days.flatMap(d=>d.exercises.map(x=>an.effCat[x.slot])).filter((c,i,a)=>a.indexOf(c)===i).map(c=>an.ex[c]).filter(Boolean);
+  const st=e=>e.status==="up"?`<span class="nbs up">↑ +${Math.round(e.change*100)}%</span>`:e.status==="stall"?`<span class="nbs stall">= stoi</span>`:e.status==="few"?`<span class="nbs">mało danych</span>`:`<span class="nbs">≈ bez zmian</span>`;
+  const R=GOALS.regions.filter(r=>!r.swap_only&&(an.planned[r.id]||an.done[r.id]||o.targets[r.id]));
+  const wdList=po.days.filter(d=>!o.drop.includes(d.key)).map(d=>o.wd[d.key]).sort((a,b)=>a-b),gaps=wdList.map((w,i)=>((wdList[(i+1)%wdList.length]-w+7)%7)||7),minGap=wdList.length>1?Math.min(...gaps):7;
+  let h=`<p class="note">Apka przeanalizowała treningi z obecnego bloku (od ${fmtDate(blockStart())}) i ułoży następny jako <strong>kontynuację</strong>: ćwiczenia, które działają, zostają, Twoje zamiany wchodzą do planu, a serie dopasujesz do celu. Ciężary na start podpowie „Ostatnio”.</p>
+  <h4>Twój blok</h4><p class="note">${an.sessions} ${an.sessions===1?"trening":an.sessions%10>=2&&an.sessions%10<=4&&(an.sessions%100<10||an.sessions%100>=20)?"treningi":"treningów"} w ${weeks} tyg. · pełne tygodnie: ${an.full} z ${weeks} <span class="mono">(${an.weeks.map(w=>w.count).join(" ")})</span>${firstFull>1?`. Regularnie od tygodnia ${firstFull} — warto kontynuować bez dużych zmian.`:""}</p>
+  <div class="nbex">${exRows.map(e=>`<div class="nbrow"><span>${esc(nm(e.cat))}${e.skipRate>=0.5&&e.seen>=2?` <span class="nbs warn">pomijane ${Math.round(e.skipRate*100)}%</span>`:""}</span><span class="mono">${esc(fmtSet(e.hist[0]))}${e.hist.length>1?` → ${esc(fmtSet(e.hist[e.hist.length-1]))}`:""}</span>${st(e)}</div>`).join("")}</div>
+  ${an.recovery.map(r=>`<p class="note limnote"><strong>Regeneracja — ${esc(nm(r.cat))}:</strong> po przerwie ≤ 2 dni wynik ${Math.round(r.short*100)}%, po dłuższej ${r.long>=0?"+":""}${Math.round(r.long*100)}%. Trenuj tę partię co najmniej 3 dni od siebie.</p>`).join("")}
+  <h4>Dni treningowe</h4>${po.days.map(d=>{const off=o.drop.includes(d.key);return `<div class="nbday${off?" off":""}"><div class="rowline"><strong>${esc(d.key)} — ${esc(d.title)}</strong><button class="btn sm ghost" data-nbdrop="${d.key}" type="button">${off?"↺ Przywróć":"Usuń dzień"}</button></div>
+    ${off?`<span class="pm">Ćwiczenia z tego dnia wrócą do planu, jeśli partia będzie miała za mało serii.</span>`:`<div class="opts">${[1,2,3,4,5,6,0].map(w=>`<button class="opt sm${o.wd[d.key]===w?" on":""}" data-nbwd="${d.key}:${w}" type="button" aria-pressed="${o.wd[d.key]===w}">${WDS[w]}</button>`).join("")}</div>`}</div>`}).join("")}
+  ${minGap<3&&wdList.length>1?`<p class="note limnote">Między treningami są tylko ${minGap} ${minGap===1?"dzień":"dni"} przerwy${an.recovery.length?" — w historii widać po tym spadek wyników":""}. Jeśli się da, rozłóż je co 3–4 dni.</p>`:""}
+  <h4>Serie tygodniowo na partię</h4><p class="note">Od 3. tygodnia. Na przyrost mięśni ok. 10 ciężkich serii na partię; nogi przy bieganiu mogą zostać niżej.</p>
+  <div class="nbtab"><div class="nbrow nbhead"><span>Partia</span><span>plan</span><span>zrobione</span><span>cel</span></div>${R.map(r=>`<div class="nbrow"><span>${esc(r.name)}</span><span class="mono">${an.planned[r.id]||0}</span><span class="mono">${Math.round(an.done[r.id]||0)}</span>
+    <span class="nbstep"><button class="btn sm ghost" data-nbt="${r.id}:-1" type="button" aria-label="mniej">−</button><span class="mono">${o.targets[r.id]||0}</span><button class="btn sm ghost" data-nbt="${r.id}:1" type="button" aria-label="więcej">+</button></span></div>`).join("")}</div>
+  <h4>Lżejszy tydzień</h4><div class="opts">${[0,1,2,3,4,5,6,7,8].map(w=>`<button class="opt sm${o.light===w?" on":""}" data-nblight="${w}" type="button" aria-pressed="${o.light===w}">${w?w:"brak"}</button>`).join("")}</div>
+  <h4>Początek bloku</h4><input type="date" id="nbstart" value="${esc(o.start)}">
+  <div class="rowline" style="margin-top:12px"><button class="btn pri" data-nb="gen" type="button">Ułóż następny blok</button></div>`;
+  if(nbRes){const P=nbRes.plan;
+    h+=`<div class="preview"><h4>Podgląd: ${esc(P.name)}</h4><strong>Co się zmienia</strong><ul class="nbch">${nbRes.changes.map(c=>`<li>${esc(c)}</li>`).join("")||"<li>Bez zmian w ćwiczeniach.</li>"}</ul>
+      ${P.days.map(d=>`<div class="pday"><strong>${esc(d.tab)} — ${esc(d.title)}</strong> <span class="pm">${esc(d.sub)}</span><ol>${d.exercises.map(x=>`<li><div class="prow"><span class="pex"><span>${esc(x.name||nm(x.exercise))}</span><span class="mono">${esc(x.sets.early===x.sets.late?x.sets.late:x.sets.early+" → "+x.sets.late)}</span></span></div></li>`).join("")}</ol></div>`).join("")}
+      <p class="note">Serie tygodniowo: ${Object.entries(nbRes.sets).map(([r,n])=>`${esc((GOALS.regions.find(x=>x.id===r)||{name:r}).name)} ${n}`).join(" · ")}</p>
+      ${nbConfirm?`<div class="dialog"><strong>Zastąpić obecny plan?</strong><p class="note">Nowy blok startuje ${fmtDate(o.start)}. Zapisane treningi zostają w historii${saveNote()}.</p><div class="rowline"><button class="btn pri" data-nb="save" type="button">Tak, zapisz</button><button class="btn sm ghost" data-nb="nosave" type="button">Anuluj</button></div></div>`
+        :`<button class="btn pri" data-nb="ask" type="button">Zapisz jako mój plan</button>`}</div>`}
+  return h}
+async function nbClick(ev){
+  const m=ev.target.closest("[data-crmode]");if(m){crMode=m.dataset.crmode;renderCreator();return true}
+  const t=ev.target.closest("[data-nbt],[data-nbwd],[data-nbdrop],[data-nblight],[data-nb]");if(!t||!nbOpt)return false;
+  const re=()=>{nbRes=null;nbConfirm=false;const y=$("#creator").scrollTop;renderCreator();$("#creator").scrollTop=y};
+  if(t.dataset.nbt){const [r,d]=t.dataset.nbt.split(":");nbOpt.targets={...nbOpt.targets,[r]:Math.max(0,(nbOpt.targets[r]||0)+ +d)};re();return true}
+  if(t.dataset.nbwd){const [k,w]=t.dataset.nbwd.split(":");nbOpt.wd={...nbOpt.wd,[k]:+w};re();return true}
+  if(t.dataset.nbdrop){const k=t.dataset.nbdrop,kept=PLANOBJ.days.filter(d=>!nbOpt.drop.includes(d.key)).length;
+    if(nbOpt.drop.includes(k))nbOpt.drop=nbOpt.drop.filter(x=>x!==k);else if(kept>1)nbOpt.drop=[...nbOpt.drop,k];re();return true}
+  if(t.dataset.nblight!=null){nbOpt.light=+t.dataset.nblight;re();return true}
+  const a=t.dataset.nb;
+  if(a==="gen"){const v=($("#nbstart")||{}).value;if(v)nbOpt.start=v;nbRes=nbGenerate(PLANOBJ,nbAn||nbAnalyze(PLANOBJ,S.sessions,S.swaps,blockStart()),nbOpt);nbConfirm=false;renderCreator();const pv=$("#crbody .preview");pv&&pv.scrollIntoView({block:"start"});return true}
+  if(a==="ask"){nbConfirm=true;renderCreator();return true}
+  if(a==="nosave"){nbConfirm=false;renderCreator();return true}
+  if(a==="save"&&nbRes){const p=JSON.parse(JSON.stringify(nbRes.plan));p.days.forEach(d=>delete d.minutes);await savePlan(p,nbOpt.start);nbRes=null;nbOpt=null;view=defaultView();closeCreator();window.scrollTo(0,0);return true}
+  return false}
+
 function renderCreator(){
+  const modeBar=nbCan()?`<div class="seg crmode" role="group" aria-label="Rodzaj planu"><button class="opt${crMode==="next"?" on":""}" data-crmode="next" type="button" aria-pressed="${crMode==="next"}">Następny blok</button><button class="opt${crMode==="new"?" on":""}" data-crmode="new" type="button" aria-pressed="${crMode==="new"}">Nowy plan od zera</button></div>`:"";
+  if(crMode==="next"&&nbCan()){$("#crbody").innerHTML=modeBar+planHistHtml()+renderNB();return}
   const o=crOpt,G=GOALS.goals,reg=o.regions;
   const lims=GOALS.limits.filter(l=>o.limits.includes(l.id));
   const limBlocked=new Set(lims.flatMap(l=>l.avoid_patterns));
   const regRow=x=>{const v=reg[x.id]||"normal",dis=x.patterns.every(p=>limBlocked.has(p));
     return `<div class="reg"><span class="rn">${esc(x.name)}${dis?` <span class="pm">— pominięte przez ograniczenia</span>`:""}</span><span class="seg" role="group" aria-label="${esc(x.name)}">${[["skip","Pomiń"],["normal","Normalnie"],["more","Więcej"]].map(([k,l])=>
       `<button class="opt sm${v===k?" on":""}" data-reg="${x.id}" data-val="${k}" type="button" aria-pressed="${v===k}"${dis&&k!=="skip"?" disabled":""}>${l}</button>`).join("")}</span></div>`};
-  let h=`<p class="note">Wybierz cel i warunki — apka ułoży plan, a serie, powtórzenia i przerwy dobierze do celu. W podglądzie ↻ zmienia pojedyncze ćwiczenie, a „Inne ćwiczenia” cały skład. Po zapisaniu każde ćwiczenie zmienisz też przyciskiem „Zamień”.</p>
+  let h=modeBar+`<p class="note">Wybierz cel i warunki — apka ułoży plan, a serie, powtórzenia i przerwy dobierze do celu. W podglądzie ↻ zmienia pojedyncze ćwiczenie, a „Inne ćwiczenia” cały skład. Po zapisaniu każde ćwiczenie zmienisz też przyciskiem „Zamień”.</p>
   ${planHistHtml()}
   <h4>Cel</h4><div class="goals">${G.map(g=>`<button class="goal${o.goal===g.id?" on":""}" data-opt="goal" data-val="${g.id}" type="button" aria-pressed="${o.goal===g.id}"><span class="pn">${esc(g.name)}</span><span class="pm">${esc(g.who)}</span><span class="pm mono">główne ${esc(g.roles.main.late)} · przerwa ${esc(g.roles.main.rest)}</span></button>`).join("")}</div>
   <h4>Treningi w tygodniu</h4><div class="opts">${["2","3","4"].map(v=>chip("days",v,o.days,v)).join("")}</div>
@@ -1252,6 +1446,7 @@ function renderCreator(){
 const crSaveOpt=()=>{try{localStorage.setItem("ab.creator",JSON.stringify(crOpt))}catch(e){}};
 $("#creator").addEventListener("click",async ev=>{
   if(ev.target.closest("[data-crclose]")){closeCreator();return}
+  if(await nbClick(ev))return;
   const ob=ev.target.closest("[data-opt]");
   if(ob){const k=ob.dataset.opt,v=ob.dataset.val;
     if(Array.isArray(crOpt[k]))crOpt[k]=crOpt[k].includes(v)?crOpt[k].filter(x=>x!==v):[...crOpt[k],v];else crOpt[k]=v;
@@ -1278,6 +1473,7 @@ $("#creator").addEventListener("click",async ev=>{
   if(a==="restore"){await clearPlan();view=defaultView();closeCreator();window.scrollTo(0,0);return}
 });
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&creatorOpen)closeCreator()});
+$("#creator").addEventListener("change",ev=>{if(ev.target.id==="nbstart"&&nbOpt&&ev.target.value){nbOpt.start=ev.target.value;nbRes=null;nbConfirm=false}});
 
 /* week setting */
 $("#weekBtn").addEventListener("click",()=>{const w=$("#weekDlg");if(!w.hidden){w.hidden=true;return}
